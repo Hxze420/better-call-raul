@@ -5,8 +5,8 @@ English version below.
 
 === DEUTSCH ===
 
-Raul hilft dir, wenn die Polizei hinter dir her ist. Ruf ihn an (Kontakt
-im Handy, Raul-App oder F3) und wähl im Menü:
+Raul hilft dir, wenn die Polizei hinter dir her ist. Ruf ihn an (Raul-App im
+Handy oder F3) und wähl im Menü:
 - Fahndung entfernen ($500 pro Stern)
 - Merkmale vergessen ($3.000)
 - Komplettpaket (beides)
@@ -33,8 +33,8 @@ bei Sternen von selbst anruft (raul_calls, aus).
 
 === ENGLISH ===
 
-Raul helps you when the police are after you. Call him (phone contact,
-Raul app or F3) and pick from the menu:
+Raul helps you when the police are after you. Call him (Raul app on the
+phone or F3) and pick from the menu:
 - Clear wanted level ($500 per star)
 - Forget features ($3,000)
 - Full package (both)

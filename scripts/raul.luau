@@ -2,10 +2,10 @@
 -- Raul: gets the police off you, with a menu like Lester's in GTA V.
 --
 -- Raul can call you when you have stars (off by default; F3 or D-pad up answers, Backspace
--- declines). You can also call him: his phone contact, F3, or the Raul app.
+-- declines). You call him with F3 or the Raul app.
 -- Menu: Up / Down, Enter picks, Backspace hangs up (pad: D-pad, A, B).
 --
--- Version 0.27:
+-- Version 0.30:
 --   * German or English, after the game's language. His lines are the game's own
 --     subtitles, shown as text. No voice.
 --   * Prices: CONFIG.price_*; paid from the Buck Me bank account when Raul takes the job,
@@ -40,9 +40,10 @@ local CONFIG = {
     price_ignore = 3500,
     price_ammo = 1000, -- ammo crate
 
-    -- true: any call from the phone's contacts opens Raul's menu (VISE cannot tell
-    -- which contact you picked). false: call him only with F3 or his app.
-    contact_calls = true,
+    -- true: any call from the phone's contacts opens Raul's menu, also calls to others and calls you
+    -- get (VISE cannot tell which contact you picked; calls to his contact are not reported
+    -- either, tested 21-12-2026). false (default): call him with F3 or his app.
+    contact_calls = false,
     raul_calls = false, -- true: Raul calls by himself when you have stars
     call_after_unseen = 4.0, -- stars and out of sight for this long
     call_after_wanted = 30.0, -- or stars for this long, seen or not
@@ -896,6 +897,8 @@ end
 local was_on_call = false
 local call_state_error_logged = false
 
+local last_call_state = ""
+
 local function update_phone_call()
     local phone = (vise :: any).gameui and (vise :: any).gameui.phone
     if type(phone) ~= "table" or type(phone.call_state) ~= "function" then
@@ -908,6 +911,13 @@ local function update_phone_call()
             log("call state not readable: " .. tostring(state))
         end
         return
+    end
+    -- Every change of the call state goes to the log, to tell calls you get from calls you make.
+    local seen_state = string.format("%s on_call %s id %s screen %s applied %s", tostring(state.state),
+        tostring(state.is_on_call), tostring(state.active_id), tostring(state.screen_registered), tostring(state.applied))
+    if seen_state ~= last_call_state then
+        last_call_state = seen_state
+        log("phone: " .. seen_state)
     end
     local on_call = state.is_on_call == true and (state.active_id == 0 or state.active_id == nil)
     if on_call and not was_on_call and CONFIG.contact_calls then
@@ -1009,7 +1019,10 @@ local function update_phone_entries()
     if contact_id == nil then
         -- VISE did not report a picked contact in the first test; the app and F3 are the sure ways.
         contact_id = note_add("contact",
-            GameUI.phone.contact({ name = "Raul", subtitle = T("contact_subtitle"), on_call = call_raul }))
+            GameUI.phone.contact({ name = "Raul", subtitle = T("contact_subtitle"), on_call = function()
+                log("contact: VISE reports a call to the Raul contact")
+                call_raul()
+            end }))
     end
     if app_id == nil then
         app_id = note_add("app", GameUI.phone.app({
@@ -1307,4 +1320,4 @@ vise.on_unload(function(reason: string)
     end
 end)
 
-log("loaded, version 0.27")
+log("loaded, version 0.30")

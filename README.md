@@ -19,11 +19,7 @@
 
 ## How to use
 
-Call Raul in any of these ways:
-
-- his contact in the phone
-- the Raul app on the phone
-- **F3**
+Call Raul with the **Raul app** on the phone or with **F3**.
 
 In the menu: **Up / Down** to choose, **Enter** to pick, **Backspace** to hang up (pad: D-pad, A, B).
 
@@ -35,7 +31,7 @@ Raul works only when the cops can't see you, and he refuses from five stars on. 
 
 - Tested only with build 1.0.2.1 and VODKA.
 - Raul can also call you by himself when you have stars. This is off by default: set `raul_calls = true` in the `CONFIG` block at the top of `raul.luau`. Prices and keys are set in the same place.
-- With `contact_calls = true` (the default), any call from the phone's contact list opens Raul's menu, because VISE cannot tell which contact you picked.
+- Raul also shows up in the phone's contacts, but VISE does not report calls to a contact, so call him with the app or F3.
 - The ammo crate refills the ammo types of every weapon you have held in your hand since the mod was installed.
 - Raul's lines are the game's own subtitles, shown as text. There is no voice.
 - `vise.log` in your VODKA folder shows every step as `raul: ...`.

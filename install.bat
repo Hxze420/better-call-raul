@@ -15,7 +15,7 @@ if not exist "%VODKA%\scripts\lib\game_ui.luau" (
 if not exist "%VODKA%\scripts\raul" mkdir "%VODKA%\scripts\raul"
 copy /y "%~dp0scripts\raul.luau" "%VODKA%\scripts\raul.luau" >nul || goto failed
 copy /y "%~dp0scripts\raul\*.*" "%VODKA%\scripts\raul\" >nul || goto failed
-echo Installed. Start the game and call Raul (phone contact, Raul app or F3).
+echo Installed. Start the game and call Raul (Raul app or F3).
 goto end
 :failed
 echo Copying failed.
