@@ -8,8 +8,8 @@ English version below.
 Raul hilft dir, wenn die Polizei hinter dir her ist. Ruf ihn an (Raul-App im
 Handy oder F3) und wähl im Menü:
 - Fahndung entfernen ($500 pro Stern)
-- Merkmale vergessen ($3.000)
-- Komplettpaket (beides)
+- Merkmale vergessen ($3.000, sobald deine Sterne weg sind)
+- Komplettpaket (Sterne weg, dann schauen die Cops zwei Minuten weg)
 - Cops wegschauen lassen ($3.500, zwei Minuten)
 - Munition liefern ($1.000, eine Kiste fällt vom Himmel)
 Bezahlt wird vom Buck-Me-Konto. Die Sprache folgt der Spielsprache
@@ -36,8 +36,8 @@ bei Sternen von selbst anruft (raul_calls, aus).
 Raul helps you when the police are after you. Call him (Raul app on the
 phone or F3) and pick from the menu:
 - Clear wanted level ($500 per star)
-- Forget features ($3,000)
-- Full package (both)
+- Forget features ($3,000, once your stars are gone)
+- Full package (stars gone, then the cops look away for two minutes)
 - Make the cops look away ($3,500, two minutes)
 - Ammo drop ($1,000, a crate falls from the sky)
 Paid from your Buck Me account. Texts follow the game language
