@@ -4,12 +4,13 @@
 
 **Better call Raul** adds Raul as a fixer you can phone when the police are after you, with a menu like Lester's in GTA V.
 
-- **Clear wanted level**: Raul wipes your stars once the cops have lost sight of you
-- **Forget features**: the PD forgets your clothes, weapons and looks
-- **Full package**: both at once
+- **Clear wanted level**: Raul wipes your stars once the cops have lost sight of you, and the PD forgets you
+- **Forget features**: you got away, but the stars stay red? The PD forgets your clothes, looks and vehicle
+- **Full package**: clears your stars, then the cops look away for two minutes
 - **Make the cops look away**: the police ignore you for two minutes, with a timer on screen
 - **Ammo drop**: a wooden crate falls from the sky near you; break it open to refill the ammo of your weapons
-- Paid from your Buck Me bank account, money back if a job is lost
+- Paid from your Buck Me bank account, money back if a job is lost or there was nothing left to clear
+- A small timer shows what Raul is working on
 - English or German, after your game language
 
 ## Requirements
@@ -25,7 +26,7 @@ In the menu: **Up / Down** to choose, **Enter** to pick, **Backspace** to hang u
 
 Prices: $500 per star, $3,000 to forget features, $3,500 to make the cops look away, $1,000 for an ammo drop.
 
-Raul works only when the cops can't see you, and he refuses from five stars on. He is also annoyed if you call him too often.
+Raul clears stars only when the cops can't see you (your stars blink), and he refuses from five stars on. He is also annoyed if you call him too often.
 
 ## Good to know
 

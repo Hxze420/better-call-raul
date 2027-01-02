@@ -65,11 +65,11 @@ local TEXT: { [string]: { [string]: string } } = {
         refuse = "Nein, nein, nein, ich arbeite nicht mit Chaoten.",
 
         stars = "Fahndung entfernen",
-        stars_help = "Löscht deine Sterne. Verschwinde erst aus dem Sichtfeld der Cops.",
+        stars_help = "Löscht deine Sterne, und das PD vergisst dich. Verschwinde erst aus dem Sichtfeld der Cops.",
         features = "Merkmale vergessen",
-        features_help = "Das PD vergisst Kleidung, Waffen und Aussehen. Deine Sterne bleiben.",
+        features_help = "Das PD vergisst Kleidung, Aussehen und Wagen. Geht, sobald deine Sterne weg sind.",
         both = "Komplettpaket",
-        both_help = "Löscht deine Sterne und das PD vergisst deine Merkmale.",
+        both_help = "Löscht deine Sterne, und die Cops ignorieren dich danach zwei Minuten lang.",
         ignore = "Cops wegschauen lassen",
         ignore_help = "Die Cops ignorieren dich zwei Minuten lang.",
         ammo = "Munition liefern",
@@ -87,6 +87,12 @@ local TEXT: { [string]: { [string]: string } } = {
         no_money = "Nicht genug auf dem Konto: %s nötig.",
         pay_failed = "Die Zahlung hat nicht geklappt.",
         look_again = "Die Cops schauen wieder hin.",
+        not_wanted = "Du wirst gerade nicht gesucht.",
+        not_known = "Das PD kennt dich gerade nicht.",
+        chase_first = "Erst müssen deine Sterne weg sein.",
+        already_over = "Die Suche war schon vorbei. Du bekommst dein Geld zurück.",
+        working = "Raul ist dran",
+        lose_them = "Häng die Cops ab",
         contact_subtitle = "Regelt das.",
         ringing = "Ruft an ",
         dialing = "Wird gewählt ",
@@ -107,11 +113,11 @@ local TEXT: { [string]: { [string]: string } } = {
         refuse = "No, no, no I don't work with messy people.",
 
         stars = "Clear wanted level",
-        stars_help = "Clears your stars. Get out of the cops' sight first.",
+        stars_help = "Clears your stars and the PD forgets you. Get out of the cops' sight first.",
         features = "Forget features",
-        features_help = "The PD forgets your clothes, weapons and appearance. Your stars stay.",
+        features_help = "The PD forgets your clothes, appearance and vehicle. Works once your stars are gone.",
         both = "Full package",
-        both_help = "Clears your stars and the PD forgets your features.",
+        both_help = "Clears your stars, then the cops ignore you for two minutes.",
         ignore = "Make the cops look away",
         ignore_help = "The cops ignore you for two minutes.",
         ammo = "Ammo drop",
@@ -129,6 +135,12 @@ local TEXT: { [string]: { [string]: string } } = {
         no_money = "Not enough in your account: %s needed.",
         pay_failed = "The payment did not go through.",
         look_again = "The cops are watching again.",
+        not_wanted = "You are not wanted right now.",
+        not_known = "The PD does not know you right now.",
+        chase_first = "Your stars have to be gone first.",
+        already_over = "The search was already over. You get your money back.",
+        working = "Raul is on it",
+        lose_them = "Lose the cops",
         contact_subtitle = "Handles it.",
         ringing = "Calling ",
         dialing = "Dialing ",
@@ -193,6 +205,7 @@ local after_talk: (() -> ())? = nil
 local next_read = 0.0
 local stars = 0
 local seen = false
+local known = false -- the police would recognise you: your face, clothes or vehicle
 local sight_error_logged = false
 
 local wanted_since: number? = nil
@@ -205,6 +218,7 @@ local job_ends = 0.0
 local job_told_seen = false
 local job_times: { number } = {}
 local job_paid = 0 -- what the running job cost, given back if it is lost
+local refund: (why: string) -> () -- set in the money section below
 local ignore_ends: number? = nil
 
 -- The ammo crate: nil (none), "asked" (spawn sent, waiting for the object) or "down" (lying there).
@@ -279,27 +293,38 @@ end
 
 local last_sight = ""
 
--- Whether the police see you right now. Blinking stars mean they lost sight and only search:
--- then Raul can work. (_GET_IS_PED_SPOTTED_BY_LAW stays true while they search, so it is not used.)
+-- 1 is unknown, 2 and 3 known, as the game's own scripts read it.
+local function police_know_you(ped: string): boolean
+    local _, open = pcall(vise.native.call, "LAW::IS_LAW_INCIDENT_ACTIVE", "h,i32,b->b", ped, 0, false)
+    for _, part in { "IDENTITY", "APPEARANCE", "VEHICLE" } do
+        local ok, state = pcall(vise.native.call, "LAW::_GET_RECOGNITION_STATE_FOR_PED_" .. part,
+            "h,i32,b,b,b,b->i32", ped, 0, open == true, false, true, true)
+        if ok and type(state) == "number" and state > 1 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Whether the police see you right now. Blinking stars mean they lost track of you and only search:
+-- then Raul can work. (_IS_SUSPECT_VISIBLE stays false in the middle of a chase, and
+-- _GET_IS_PED_SPOTTED_BY_LAW stays true while they search, so neither is used.)
 local function read_police(ped: string)
     stars = wanted_level(ped)
     seen = false
+    known = police_know_you(ped)
     if stars <= 0 then
         last_sight = ""
         return
     end
-    local ok_v, visible = pcall(vise.native.call, "LAW::_IS_SUSPECT_VISIBLE", "h->b", ped)
-    local ok_l, lost = pcall(vise.native.call, "LAW::_HAS_LAW_LOST_TRACK_OF_PED", "h->b", ped)
-    if ok_v then
-        seen = visible == true
-    elseif ok_l then
+    local ok, lost = pcall(vise.native.call, "LAW::_HAS_LAW_LOST_TRACK_OF_PED", "h->b", ped)
+    if ok then
         seen = lost ~= true
     elseif not sight_error_logged then
         sight_error_logged = true
-        log("sight check failed: " .. tostring(visible) .. " / " .. tostring(lost))
+        log("sight check failed: " .. tostring(lost))
     end
-    local sight = string.format("%d stars, visible %s, lost track %s",
-        stars, if ok_v then tostring(visible) else "?", if ok_l then tostring(lost) else "?")
+    local sight = string.format("%d stars, lost track %s", stars, if ok then tostring(lost) else "?")
     if sight ~= last_sight then
         last_sight = sight
         log("police: " .. sight)
@@ -311,17 +336,36 @@ local function run(what: string, ...: any)
     log(what .. (if ok then ": called" else ": FAILED " .. tostring(why)))
 end
 
-local function clear_stars(ped: string)
-    run("wanted level", "PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", ped)
-    -- The middle value is not known for certain.
-    run("crimes", "LAW::_ABSOLVE_PED_CRIMES", "h,i32,h->", ped, 0, ped)
+-- The vehicle you sit in, or the one you drove last.
+local function player_vehicle(ped: string): string?
+    local ok, vehicle = pcall(vise.native.call, "PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+    if not ok or not vise.native.handle_valid(vehicle) then
+        ok, vehicle = pcall(vise.native.call, "PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
+    end
+    return if ok and vise.native.handle_valid(vehicle) then vehicle else nil
 end
 
-local function clear_features(ped: string)
-    -- Same arguments as the game's own scripts use.
-    run("recognition", "LAW::_ABSOLVE_PED_RECOGNITION", "h,i32,h->", ped, POLICE, ped)
-    -- The last value is not known for certain.
-    run("witnesses", "LAW::_ABSOLVE_PED_FROM_WITNESSES", "h,i32,i32->", ped, POLICE, 0)
+-- Ends the chase the way the game's own scripts do: the records, the stars, then the open incident.
+-- What the police know of your looks hangs on your crimes, and the game books those on you and on your
+-- vehicle. Left on either, the next officer who sees you gives the stars back, and as long as an
+-- incident is open the game writes your looks right back down. So it is always all of it, in this order.
+local function clear_police(ped: string)
+    run("records", "LAW::_CLEAR_PED_LAW_RECORDS_FOR_FACTION", "h,i32,i32,b->", ped, POLICE, 0, true)
+    run("wanted level", "PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", ped)
+    local ok, incident = pcall(vise.native.call, "LAW::_GET_WANTED_INCIDENT_FOR_PED", "h,i32,b->i32", ped, 0, false)
+    if ok and incident >= 0 then
+        -- One that a mission holds is the mission's business.
+        local _, owner = pcall(vise.native.call, "LAW::_GET_WANTED_LAW_INCIDENT_OWNER_THREAD", "i32,b->i32", incident, false)
+        if type(owner) ~= "number" or owner <= 0 then
+            run("incident", "MISC::DELETE_INCIDENT", "i32->", incident)
+        end
+    end
+    run("crimes", "LAW::_ABSOLVE_PED_CRIMES", "h,i32,h->", ped, 0, ped)
+    local vehicle = player_vehicle(ped)
+    if vehicle ~= nil then
+        run("crimes with the vehicle", "LAW::_ABSOLVE_PED_CRIMES", "h,i32,h->", vehicle, 0, ped)
+    end
+    run("witnesses", "LAW::_ABSOLVE_PED_FROM_WITNESSES", "h,i32,b->", ped, POLICE, false)
 end
 
 local function stop_ignore()
@@ -337,6 +381,17 @@ local function stop_ignore()
     ignore_ped = nil
 end
 
+local function start_ignore(ped: string)
+    stop_ignore()
+    run("police look away", "PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", ped, true)
+    local ok_max, old_max = pcall(vise.native.call, "PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
+    ignore_old_max = if ok_max and type(old_max) == "number" and old_max > 0 then old_max else 6
+    run("no stars allowed", "PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
+    next_ignore_refresh = clock + 1.0
+    ignore_ped = ped
+    ignore_ends = clock + CONFIG.ignore_seconds
+end
+
 -- Jobs ----------------------------------------------------------------------
 
 local function recent_jobs(): number
@@ -349,7 +404,7 @@ local function recent_jobs(): number
 end
 
 local function annoyed(): boolean
-    return job ~= nil or recent_jobs() >= CONFIG.often_calls
+    return recent_jobs() >= CONFIG.often_calls
 end
 
 local function start_job(kind: Job)
@@ -401,28 +456,23 @@ local function update_job(ped: string)
         return
     end
     job = nil
-    log(string.format("job '%s' done, stars before: %d", kind, stars))
+    log(string.format("job '%s' done, stars before: %d, known: %s", kind, stars, tostring(known)))
     if kind == "ammo" then
         drop_crate(ped, job_paid)
         job_paid = 0
         return
     end
+    if (kind == "stars" or kind == "features") and stars <= 0 and not known then
+        refund("the search was already over")
+        say(T("already_over"), 5.0, "")
+        return
+    end
     job_paid = 0
-    if kind == "stars" or kind == "both" then
-        clear_stars(ped)
+    if kind ~= "ignore" then
+        clear_police(ped)
     end
-    if kind == "features" or kind == "both" then
-        clear_features(ped)
-    end
-    if kind == "ignore" then
-        stop_ignore()
-        run("police look away", "PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", ped, true)
-        local ok_max, old_max = pcall(vise.native.call, "PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
-        ignore_old_max = if ok_max and type(old_max) == "number" and old_max > 0 then old_max else 6
-        run("no stars allowed", "PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
-        next_ignore_refresh = clock + 1.0
-        ignore_ped = ped
-        ignore_ends = clock + CONFIG.ignore_seconds
+    if kind == "ignore" or kind == "both" then
+        start_ignore(ped)
     end
     log("stars after: " .. tostring(wanted_level(ped)))
     say(T("done"), 5.0)
@@ -463,14 +513,13 @@ local function money(amount: number): string
     return "$" .. grouped
 end
 
--- Raul cannot see which features the police know, so features cost the full price.
 local function price_of(kind: Job): number
     if kind == "stars" then
         return stars * CONFIG.price_per_star
     elseif kind == "features" then
         return CONFIG.price_features
     elseif kind == "both" then
-        return stars * CONFIG.price_per_star + CONFIG.price_features
+        return stars * CONFIG.price_per_star + CONFIG.price_ignore
     end
     if kind == "ammo" then
         return CONFIG.price_ammo
@@ -482,7 +531,7 @@ local function affordable(kind: Job): boolean
     return cash ~= nil and (cash :: number) >= price_of(kind)
 end
 
-local function refund(why: string)
+refund = function(why: string)
     if job_paid > 0 then
         log(string.format("refund %d: %s", job_paid, why))
         add_cash(job_paid)
@@ -725,10 +774,23 @@ local function row_enabled(row: Row): boolean
     elseif row.job == "ammo" then
         return crate_stage == nil
     elseif row.job == "features" then
-        -- Raul cannot read what the police know, so only while you are wanted.
-        return stars > 0 and not seen
+        -- While the search is on, the game writes your looks right back down.
+        return stars <= 0 and known
     end
     return stars > 0 and not seen
+end
+
+-- Why a row that you can pay for is off.
+local function row_refused(kind: Job)
+    if kind == "features" then
+        say(T(if stars > 0 then "chase_first" else "not_known"), 4.0, "")
+    elseif kind == "stars" or kind == "both" then
+        if seen then
+            say(T("seen"), 4.0)
+        else
+            say(T("not_wanted"), 4.0, "")
+        end
+    end
 end
 
 local function next_talk()
@@ -759,6 +821,10 @@ local function open_menu(greeting: string)
     if stars >= CONFIG.refuse_stars then
         log("refused, " .. stars .. " stars")
         start_talk({ { line = T("refuse"), seconds = 3.5 } }, nil)
+        return
+    elseif job ~= nil then
+        log("still working on '" .. job .. "'")
+        start_talk({ { line = T("hangup"), seconds = 2.5 } }, nil)
         return
     elseif annoyed() then
         log("too often")
@@ -815,8 +881,8 @@ local function pick()
     elseif not row_enabled(row) then
         if not affordable(row.job :: Job) then
             say(string.format(T("no_money"), money(price_of(row.job :: Job))), 4.0, "")
-        elseif seen then
-            say(T("seen"), 4.0)
+        else
+            row_refused(row.job :: Job)
         end
     else
         local kind = row.job :: Job
@@ -949,7 +1015,7 @@ local function update_raul_calls()
         unseen_since = clock
     end
     if not CONFIG.raul_calls or called_this_time or mode ~= "idle" or clock < next_raul_call
-        or stars >= CONFIG.refuse_stars or ignore_ends ~= nil or annoyed() or in_mission() then
+        or stars >= CONFIG.refuse_stars or ignore_ends ~= nil or job ~= nil or annoyed() or in_mission() then
         return
     end
     if unseen_since ~= nil and clock - (unseen_since :: number) >= CONFIG.call_after_unseen then
@@ -1201,11 +1267,9 @@ local function draw_subtitle(view_w: number, view_h: number, s: number)
     end
 end
 
--- While the police look away: a small timer on the right edge, in the middle of the screen.
-local function draw_ignore_timer(view_w: number, view_h: number, s: number)
-    local left = math.max(0, (ignore_ends :: number) - clock)
+-- While Raul works or the police look away: a small timer on the right edge, in the middle of the screen.
+local function draw_timer(view_w: number, view_h: number, s: number, label: string, left: number)
     local time = string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60))
-    local label = T("ignore_timer")
     local label_f, time_f = font(17 * s, false), font(18 * s, true)
     local h, dot = 34 * s, 10 * s
     local w = 14 * s + dot + 10 * s + width(label, label_f) + 14 * s + width(time, time_f) + 16 * s
@@ -1238,9 +1302,11 @@ vise.ui.on_hud(function()
         local view_w, view_h = vise.ui.viewport_size()
         draw_crate_prompt(view_w, view_h, math.max(view_h / 1080, 0.5))
     end
-    if ignore_ends ~= nil then
+    if job ~= nil or ignore_ends ~= nil then
         local view_w, view_h = vise.ui.viewport_size()
-        draw_ignore_timer(view_w, view_h, math.max(view_h / 1080, 0.5))
+        local ends = if job ~= nil then job_ends else ignore_ends :: number
+        local label = if job == nil then "ignore_timer" elseif job_told_seen and seen then "lose_them" else "working"
+        draw_timer(view_w, view_h, math.max(view_h / 1080, 0.5), T(label), math.max(0, ends - clock))
     end
     if CONFIG.show_lines and clock < subtitle_ends then
         local view_w, view_h = vise.ui.viewport_size()
